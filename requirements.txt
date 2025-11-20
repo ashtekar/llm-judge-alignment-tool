@@ -1,0 +1,15 @@
+# LLM Judge Alignment Tool - Python Dependencies
+# For Supabase to LangSmith data migration and judge alignment evaluation
+
+# LangSmith (compatible with Python 3.14 and maintains Client API)
+langsmith==0.1.147
+
+# LangChain and OpenAI (for judge alignment evaluation)
+langchain-openai>=0.0.5
+
+# Supabase and dependencies (pinned for Python 3.14 compatibility)
+supabase==2.9.1
+websockets==13.1
+
+# Environment & Configuration
+python-dotenv==1.0.0
