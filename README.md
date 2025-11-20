@@ -110,7 +110,7 @@ Our evaluation script calculates MAE between human and judge scores for each rub
 
 ## 📄 License
 
-[Specify your license here]
+Ask before you fork :)
 
 ---
 
