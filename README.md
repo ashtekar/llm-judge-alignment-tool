@@ -15,50 +15,34 @@ The **Aligner** is an LLM-as-a-Judge system that evaluates summaries through a h
 
 ## 🎯 Overview
 
-This repository contains tools for calibrating an LLM-as-a-Judge against human preferences:
-
-### 1. Data Migration (`migrate_data_split.py`)
-- Fetches human-graded summaries from your Supabase database
-- Creates a LangSmith dataset with 4 separate output keys per example
-- Each rubric score is stored independently for analysis
-
-### 2. Alignment Evaluation (`run_alignment.py`)
-- Runs your judge prompt against all dataset examples
-- Compares judge scores vs. human scores for each rubric
-- Generates detailed CSV reports with per-rubric MAE metrics
-- Supports prompt versioning for systematic iteration
-
-### 3. Prompt Iteration (`prompts/`)
-- Version-controlled judge prompts in markdown
-- Test different versions with `--prompt-version` flag
-- Compare MAE improvements across iterations
-- Promote best-performing prompts to production
-
-**Why not use LangSmith's UI?** LangSmith's "Align Evaluator" doesn't support multi-key alignment (4 rubrics simultaneously). Our custom workflow provides complete visibility and control over the calibration process.
+This tool calibrates an LLM-as-a-Judge to match human scoring on scientific summaries across 4 rubrics. We migrate human-graded data from Supabase to LangSmith, run systematic alignment evaluations using custom Python scripts, and track MAE, QWK, and confusion matrices per rubric. Through iterative prompt engineering (v1-v4), checklist-based evaluation frameworks, and fine-tuning experiments, we found that **structured prompts with explicit checkpoints outperform model fine-tuning** for alignment. The workflow supports prompt versioning, generates detailed CSV reports, and targets MAE < 0.15 and QWK > 0.80 for production readiness.
 
 ---
 
-## 📌 Architecture Note
+## 📌 Technical Product Note
 
-**The Pivot:** This tool was originally designed to leverage LangSmith's "Align Evaluator" UI. However, we discovered that UI doesn't support aligning against multiple output keys simultaneously (our 4 rubrics). 
-
-We pivoted to a custom evaluation workflow using `run_alignment.py`. While we still use LangSmith to host the dataset (for data validation and potential future features), **the core alignment workflow runs entirely in Python**.
-
-*Alternative:* You could skip LangSmith entirely and have `run_alignment.py` fetch directly from Supabase. LangSmith provides dataset versioning and a browsable UI, but isn't strictly required for the alignment workflow.
+**Why custom Python?** LangSmith's "Align Evaluator" UI doesn't support multi-key alignment (our 4 rubrics). We use LangSmith for dataset hosting but run all evaluation in Python via `run_alignment.py`. You could skip LangSmith entirely and fetch directly from Supabase.
 
 ---
 
 ## 📊 Understanding Alignment Metrics
 
-### Mean Absolute Error (MAE)
+We track three key metrics per rubric:
 
-Our evaluation script calculates MAE between human and judge scores for each rubric:
+**1. Mean Absolute Error (MAE)**
+- Primary metric for alignment quality
+- Target: MAE < 0.15 for production readiness
+- Acceptable: 0.15-0.25 (continue iteration)
 
-- **MAE < 0.15**: Excellent alignment (ready for production)
-- **MAE 0.15-0.25**: Good alignment (continue iterating)
-- **MAE > 0.25**: Poor alignment (significant prompt changes needed)
+**2. Quadratic Weighted Kappa (QWK)**
+- Inter-rater agreement metric
+- Penalizes larger disagreements more heavily than MAE
+- Target: QWK > 0.80
 
-**Example:** If human scores 0.8 and judge scores 0.9, the absolute error is 0.1. MAE averages these errors across all examples.
+**3. Confusion Matrix**
+- Per-rubric matrix showing distribution of (human_score, judge_score) pairs
+- Reveals systematic bias patterns (e.g., judge consistently scoring higher/lower)
+- Helps identify which score ranges need prompt refinement
 
 ### Iteration Strategy
 
@@ -68,45 +52,26 @@ Our evaluation script calculates MAE between human and judge scores for each rub
 4. **Update prompt**: Edit criteria or add examples (save as v2)
 5. **Test changes**: `python scripts/run_alignment.py --prompt-version 2`
 6. **Compare MAE**: Check if improvements reduced error
-7. **Repeat**: Continue until MAE < 0.15 for all rubrics
+7. **Repeat**: Continue until MAE < 0.15 & QWK > 0.80 for all rubrics
+
+## 🔄 Recent Explorations & Learnings
+
+(1) **Prompt Engineering (v1→v4):** Iterated through multiple prompt versions with v3 undergoing 8 test cycles. Evolved from simple numeric scoring to structured evaluation frameworks. Small changes in rubric presentation meaningfully shift judge behavior.
+
+(2) **Checklist-Based Evaluation:** Introduced yes/no checkpoints for each rubric criterion. Made judge reasoning more interpretable and helped pinpoint exactly where alignment breaks down.
+
+(3) **Fine-Tuning Experiment:** Tested whether model fine-tuning could beat prompt engineering. Result: **fine-tuned models showed degraded performance** (scores collapsed to 0-1 ranges). Fine-tuning on limited data caused overfitting; **prompt engineering proved far more effective**.
+
+(4) **Data Enrichment:** Built automated scraping infrastructure to expand the dataset with diverse scientific summaries.
+
+**Next:** Continue checklist-based prompt refinement, explore ensemble strategies, and test few-shot exemplars to push below MAE 0.15 and above QWK 0.80 consistently.
 
 
 ## 📚 Documentation
 
 - [Calibration Guide](docs/Calibrating%20the%20Aligner%20in%20LangSmith.md) - Detailed alignment workflow
 
-## 🤝 Workflow Summary
 
-```
-┌─────────────────┐
-│   Supabase DB   │  (Human-graded summaries)
-└────────┬────────┘
-         │
-         │ Step 1: python scripts/migrate_data_split.py
-         ▼
-┌─────────────────┐
-│   LangSmith     │  (Dataset with split output keys)
-│   Dataset       │
-└────────┬────────┘
-         │
-         │ Step 2: python scripts/run_alignment.py
-         ▼
-┌─────────────────┐
-│  CSV Reports    │  (Per-rubric MAE analysis)
-│  reports/       │
-└────────┬────────┘
-         │
-         │ Step 3: Iterate
-         │  1. Edit prompt (prompts/judge_prompt_v2.md)
-         │  2. Re-run alignment (--prompt-version 2)
-         │  3. Compare MAE improvements
-         │  4. Repeat until MAE < 0.15
-         ▼
-┌─────────────────┐
-│  Calibrated     │  (MAE < 0.15 on all rubrics)
-│  LLM Judge      │
-└─────────────────┘
-```
 
 ## 📄 License
 
